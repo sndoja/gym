@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gym class booking</title>
+<style>
+  :root { --ground: #e9ecef; --panel: #fff; --ink: #16191d; --muted: #66707a; --line: #d6dbe0; --yellow: #f3e108; --bad: #b3261e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 520px; margin: 0 auto; padding: 48px 16px; }
+  h1 { font-size: 28px; line-height: 1.1; margin: 0 0 20px; letter-spacing: -.01em; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+  .card p.state { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; margin: 0; color: var(--ink); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: #b9c0c7; flex: none; }
+  .open .dot { background: #2f9e44; box-shadow: 0 0 0 4px #d3f9d8; }
+  p { margin: 10px 0 0; color: var(--muted); }
+  .btn { display: inline-block; margin-top: 16px; padding: 12px 18px; border-radius: 8px; background: var(--ink); color: #fff;
+         font-weight: 700; text-decoration: none; }
+  .warn { color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Gym class booking</h1>
+  <div class="card" id="card"><p class="state"><span class="dot"></span>Checking…</p></div>
+</main>
+<script>
+const code = new URLSearchParams(location.hash.slice(1)).get("c") || "";
+const card = document.getElementById("card");
+let redirected = false;
+
+async function check() {
+  let s;
+  try {
+    const r = await fetch("status.json?t=" + Date.now(), {cache: "no-store"});
+    s = await r.json();
+  } catch { s = {open: false}; }
+  const live = s.open && s.link && s.until_ts * 1000 > Date.now();
+  if (live) {
+    const url = s.link + (code ? "&c=" + encodeURIComponent(code) : "");
+    card.className = "card open";
+    card.innerHTML = `<p class="state"><span class="dot"></span>Open until ${s.until}</p>
+      <p>Taking you to the booking page…</p>
+      <a class="btn" href="${url}">Open the booking page</a>`;
+    if (!redirected) { redirected = true; setTimeout(() => location.replace(url), 800); }
+    return;
+  }
+  card.className = "card";
+  card.innerHTML = `<p class="state"><span class="dot"></span>Closed right now</p>
+    <p>${s.next ? `It opens ${s.next}. ` : ""}Keep this page open or come back then: it checks every 20 seconds and opens by itself.</p>
+    ${code ? "" : `<p class="warn">This link is missing its invite code. Ask for the full link.</p>`}`;
+}
+check();
+setInterval(() => { if (!redirected) check(); }, 20000);
+</script>
+</body>
+</html>
